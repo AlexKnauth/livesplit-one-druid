@@ -410,7 +410,16 @@ impl Config {
         }
 
         #[cfg(feature = "auto-splitting")]
-        auto_splitter.reload(shared_timer.clone())?;
+        // auto_splitter.reload(shared_timer.clone())?;
+        {
+            let mp = auto_splitter.loaded_path();
+            auto_splitter.unload();
+            if let Some(p) = mp {
+                auto_splitter.load_from_path(shared_timer.clone(), p);
+            } else {
+                auto_splitter.load(shared_timer.clone());
+            }
+        }
 
         Ok(())
     }
@@ -428,7 +437,12 @@ impl Config {
     ) -> Result<()> {
         if let Some(path) = &self.splits.current {
             #[cfg(feature = "auto-splitting")]
-            timer.run_auto_splitter_settings_map_store(runtime.settings_map().unwrap_or_default());
+            // timer.run_auto_splitter_settings_map_store(runtime.settings_map().unwrap_or_default());
+            {
+                let mut s = timer.run().stored_auto_splitter_settings().unwrap_or_default();
+                s.set_settings_map(runtime.settings_map().unwrap_or_default());
+                timer.set_stored_auto_splitter_settings(&s);
+            }
             let mut buf = String::new();
             save_timer(timer, &mut buf).context("Failed saving the splits.")?;
             fs::write(path, &buf).context("Failed writing the file.")?;
@@ -451,7 +465,12 @@ impl Config {
         path: PathBuf,
     ) -> Result<()> {
         #[cfg(feature = "auto-splitting")]
-        timer.run_auto_splitter_settings_map_store(runtime.settings_map().unwrap_or_default());
+        // timer.run_auto_splitter_settings_map_store(runtime.settings_map().unwrap_or_default());
+        {
+            let mut s = timer.run().stored_auto_splitter_settings().unwrap_or_default();
+            s.set_settings_map(runtime.settings_map().unwrap_or_default());
+            timer.set_stored_auto_splitter_settings(&s);
+        }
         let mut buf = String::new();
         save_timer(timer, &mut buf).context("Failed saving the splits.")?;
         fs::write(&path, &buf).context("Failed writing the file.")?;
@@ -559,7 +578,7 @@ impl Config {
         #[cfg(feature = "auto-splitting")]
         runtime.unload()?;
         #[cfg(feature = "auto-splitting")]
-        runtime.load(path.into(), shared_timer.clone())?;
+        runtime.load_from_path(shared_timer.clone(), path.into())?;
         Ok(())
     }
 
@@ -635,7 +654,7 @@ impl Config {
         timer: SharedTimer,
     ) {
         if let Some(auto_splitter) = &self.general.auto_splitter {
-            if let Err(e) = runtime.load(auto_splitter.clone(), timer) {
+            if let Err(e) = runtime.load_from_path(timer, auto_splitter.clone()) {
                 // TODO: Error chain
                 log::error!("Auto Splitter failed to load: {}", e);
             }
