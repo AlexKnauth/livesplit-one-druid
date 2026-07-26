@@ -2375,7 +2375,7 @@ checksum = "6373607a59f0be73a39b6fe456b8192fcc3585f602af20751600e974dd455e77"
 [[package]]
 name = "livesplit-auto-splitting"
 version = "0.1.0"
-source = "git+https://github.com/CryZe/livesplit-core?branch=auto-splitter-settings-in-splits#1ba31d5e56438841d07586cd98b321d84a509434"
+source = "git+https://github.com/AlexKnauth/livesplit-core?branch=CryZe-3#9376d7a19f29f8acb402e39d185e038f5254f073"
 dependencies = [
  "arc-swap",
  "async-trait",
@@ -2398,7 +2398,7 @@ dependencies = [
 [[package]]
 name = "livesplit-core"
 version = "0.13.0"
-source = "git+https://github.com/CryZe/livesplit-core?branch=auto-splitter-settings-in-splits#1ba31d5e56438841d07586cd98b321d84a509434"
+source = "git+https://github.com/AlexKnauth/livesplit-core?branch=CryZe-3#9376d7a19f29f8acb402e39d185e038f5254f073"
 dependencies = [
  "arc-swap",
  "base64-simd",
@@ -2435,7 +2435,7 @@ dependencies = [
 [[package]]
 name = "livesplit-hotkey"
 version = "0.8.1"
-source = "git+https://github.com/CryZe/livesplit-core?branch=auto-splitter-settings-in-splits#1ba31d5e56438841d07586cd98b321d84a509434"
+source = "git+https://github.com/AlexKnauth/livesplit-core?branch=CryZe-3#9376d7a19f29f8acb402e39d185e038f5254f073"
 dependencies = [
  "bitflags 2.10.0",
  "cfg-if",
@@ -2476,7 +2476,7 @@ dependencies = [
 [[package]]
 name = "livesplit-title-abbreviations"
 version = "0.3.0"
-source = "git+https://github.com/CryZe/livesplit-core?branch=auto-splitter-settings-in-splits#1ba31d5e56438841d07586cd98b321d84a509434"
+source = "git+https://github.com/AlexKnauth/livesplit-core?branch=CryZe-3#9376d7a19f29f8acb402e39d185e038f5254f073"
 
 [[package]]
 name = "log"
