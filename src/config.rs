@@ -413,11 +413,11 @@ impl Config {
         // auto_splitter.reload(shared_timer.clone())?;
         {
             let mp = auto_splitter.loaded_path();
-            auto_splitter.unload();
+            auto_splitter.unload().ok();
             if let Some(p) = mp {
-                auto_splitter.load_from_path(shared_timer.clone(), p);
+                auto_splitter.load_from_path(shared_timer.clone(), p).ok();
             } else {
-                auto_splitter.load(shared_timer.clone());
+                auto_splitter.load(shared_timer.clone()).ok();
             }
         }
 
