@@ -82,6 +82,9 @@ pub struct MainState {
     #[data(ignore)]
     render_size: Rc<Cell<(u32, u32)>>,
     mouse_pass_through: bool,
+    /// Window ID of the unsaved-changes prompt, if it is open.
+    #[data(ignore)]
+    close_prompt: Option<WindowId>,
 }
 
 pub struct LayoutData {
@@ -148,6 +151,7 @@ impl MainState {
                 window_h.round() as u32,
             ))),
             mouse_pass_through: false,
+            close_prompt: None,
         }
     }
 }

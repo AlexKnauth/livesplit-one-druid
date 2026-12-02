@@ -7,10 +7,10 @@ use druid::{
     menu::MenuEntry,
     piet::PietImage,
     theme,
-    widget::{Controller, Flex},
-    AppDelegate, AppLauncher, BoxConstraints, DelegateCtx, Env, Event, EventCtx, FileDialogOptions,
-    FileInfo, FileSpec, LayoutCtx, LifeCycle, LifeCycleCtx, Menu, MenuItem, Point, Selector, Size,
-    UpdateCtx, Widget, WidgetExt, WindowDesc, WindowId, WindowLevel,
+    widget::{Button, Controller, Flex, Label},
+    AppDelegate, AppLauncher, BoxConstraints, Code, DelegateCtx, Env, Event, EventCtx,
+    FileDialogOptions, FileInfo, FileSpec, LayoutCtx, LifeCycle, LifeCycleCtx, Menu, MenuItem,
+    Point, Selector, Size, Target, UpdateCtx, Widget, WidgetExt, WindowDesc, WindowId, WindowLevel,
 };
 use livesplit_core::{LayoutEditor, RunEditor, TimerPhase, TimingMethod};
 
@@ -124,6 +124,9 @@ const CONTEXT_MENU_EDIT_HOTKEYS: Selector = Selector::new("context-menu-edit-hot
 const CONTEXT_MENU_EDIT_AUTOSPLITTER_SETTINGS: Selector =
     Selector::new("context-menu-edit-autosplitter-settings");
 const CONTEXT_MENU_EDIT_SERVER: Selector = Selector::new("context-menu-edit-server");
+const CLOSE_PROMPT_SAVE: Selector = Selector::new("close-prompt-save");
+const CLOSE_PROMPT_DISCARD: Selector = Selector::new("close-prompt-discard");
+const CLOSE_PROMPT_CANCEL: Selector = Selector::new("close-prompt-cancel");
 
 impl<T: Widget<MainState>> Widget<MainState> for WithMenu<T> {
     fn event(&mut self, ctx: &mut EventCtx, event: &Event, data: &mut MainState, env: &Env) {
@@ -137,6 +140,25 @@ impl<T: Widget<MainState>> Widget<MainState> for WithMenu<T> {
                     data.layout_data.borrow_mut().layout.scroll_down();
                 } else {
                     data.layout_data.borrow_mut().layout.scroll_up();
+                }
+            }
+            Event::WindowCloseRequested => {
+                // Keep the window open while the prompt is shown. The
+                // prompt decides whether to save, discard, or cancel.
+                let modified = data.timer.read().unwrap().run().has_been_modified()
+                    || data.layout_data.borrow().is_modified;
+                if modified || data.close_prompt.is_some() {
+                    ctx.set_handled();
+                    if modified && data.close_prompt.is_none() {
+                        let window = WindowDesc::new(close_prompt_widget())
+                            .title("Unsaved Changes")
+                            .window_size((400.0, 150.0))
+                            .resizable(false)
+                            .set_level(WindowLevel::AppWindow)
+                            .set_always_on_top(true);
+                        data.close_prompt = Some(window.id);
+                        ctx.new_window(window);
+                    }
                 }
             }
             Event::MouseUp(event) => {
@@ -360,6 +382,63 @@ impl<T: Widget<MainState>> Widget<MainState> for WithMenu<T> {
                 }
             }
             Event::Command(command) => {
+                if command.is(CLOSE_PROMPT_CANCEL) {
+                    ctx.set_handled();
+                    if let Some(id) = data.close_prompt.take() {
+                        ctx.submit_command(commands::CLOSE_WINDOW.to(id));
+                    }
+                    return;
+                } else if command.is(CLOSE_PROMPT_DISCARD) {
+                    ctx.set_handled();
+                    save_window_geometry(ctx, data);
+                    data.close_prompt = None;
+                    ctx.submit_command(commands::QUIT_APP);
+                    return;
+                } else if command.is(CLOSE_PROMPT_SAVE) {
+                    ctx.set_handled();
+                    let run_modified = data.timer.read().unwrap().run().has_been_modified();
+                    if run_modified {
+                        if !data.config.borrow().can_directly_save_splits() {
+                            if let Some(id) = data.close_prompt.take() {
+                                ctx.submit_command(commands::CLOSE_WINDOW.to(id));
+                            }
+                            ctx.submit_command(build_save_splits_as());
+                            return;
+                        }
+                        let result = data.config.borrow_mut().save_splits(
+                            &mut data.timer.write().unwrap(),
+                            #[cfg(feature = "auto-splitting")]
+                            &data.auto_splitter,
+                        );
+                        if let Err(e) = result {
+                            or_show_error(Err(e));
+                            return;
+                        }
+                    }
+
+                    if data.layout_data.borrow().is_modified {
+                        if !data.config.borrow().can_directly_save_layout() {
+                            if let Some(id) = data.close_prompt.take() {
+                                ctx.submit_command(commands::CLOSE_WINDOW.to(id));
+                            }
+                            ctx.submit_command(build_save_layout_as());
+                            return;
+                        }
+                        let settings = data.layout_data.borrow_mut().layout.settings();
+                        let result = data.config.borrow_mut().save_layout(settings);
+                        if let Err(e) = result {
+                            or_show_error(Err(e));
+                            return;
+                        }
+                        data.layout_data.borrow_mut().is_modified = false;
+                    }
+
+                    save_window_geometry(ctx, data);
+                    data.close_prompt = None;
+                    ctx.submit_command(commands::QUIT_APP);
+                    return;
+                }
+
                 if command.is(CONTEXT_MENU_EDIT_SPLITS) {
                     let _ = HOTKEY_SYSTEM
                         .write()
@@ -755,13 +834,7 @@ impl<T: Widget<MainState>> Widget<MainState> for WithMenu<T> {
 
                     if self.intent.contains(Intent::EXIT) {
                         self.intent = self.intent.without(Intent::EXIT);
-                        let w = ctx.window();
-                        data.config
-                            .borrow_mut()
-                            .set_window_size(w.get_size().into());
-                        data.config
-                            .borrow_mut()
-                            .set_window_position(w.get_position().into());
+                        save_window_geometry(ctx, data);
                         ctx.submit_command(commands::QUIT_APP);
                         break;
                     }
@@ -1214,6 +1287,60 @@ pub fn root_widget() -> impl Widget<MainState> {
     WithMenu::new(Flex::row()).controller(WindowInteractionController::new())
 }
 
+fn save_window_geometry(ctx: &EventCtx, data: &mut MainState) {
+    let w = ctx.window();
+    data.config
+        .borrow_mut()
+        .set_window_size(w.get_size().into());
+    data.config
+        .borrow_mut()
+        .set_window_position(w.get_position().into());
+}
+
+fn close_prompt_widget() -> impl Widget<MainState> {
+    Flex::column()
+        .with_child(Label::new("Your changes have not been saved.").with_text_size(14.0))
+        .with_child(Label::new("Save before closing?").with_text_size(14.0))
+        .with_spacer(16.0)
+        .with_child(
+            Flex::row()
+                .with_child(Button::new("Save").on_click(|ctx, _, _| {
+                    ctx.submit_command(CLOSE_PROMPT_SAVE.to(Target::Global));
+                }))
+                .with_spacer(8.0)
+                .with_child(Button::new("Discard").on_click(|ctx, _, _| {
+                    ctx.submit_command(CLOSE_PROMPT_DISCARD.to(Target::Global));
+                }))
+                .with_spacer(8.0)
+                .with_child(Button::new("Cancel").on_click(|ctx, _, _| {
+                    ctx.submit_command(CLOSE_PROMPT_CANCEL.to(Target::Global));
+                })),
+        )
+        .padding(16.0)
+        .controller(ClosePromptController)
+}
+
+struct ClosePromptController;
+
+impl<W: Widget<MainState>> Controller<MainState, W> for ClosePromptController {
+    fn event(
+        &mut self,
+        child: &mut W,
+        ctx: &mut EventCtx,
+        event: &Event,
+        data: &mut MainState,
+        env: &Env,
+    ) {
+        if let Event::KeyDown(key) = event {
+            if key.code == Code::Escape {
+                ctx.submit_command(CLOSE_PROMPT_CANCEL.to(Target::Global));
+                ctx.set_handled();
+            }
+        }
+        child.event(ctx, event, data, env);
+    }
+}
+
 struct WindowManagement;
 
 impl AppDelegate<MainState> for WindowManagement {
@@ -1224,6 +1351,11 @@ impl AppDelegate<MainState> for WindowManagement {
         _env: &Env,
         _ctx: &mut DelegateCtx,
     ) {
+        if data.close_prompt == Some(id) {
+            data.close_prompt = None;
+            return;
+        }
+
         if let Some(window) = &data.run_editor {
             if id == window.id {
                 if window.state.closed_with_ok {
