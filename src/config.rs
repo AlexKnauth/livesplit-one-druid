@@ -97,6 +97,7 @@ struct General {
     can_save_layout: bool,
     timing_method: Option<TimingMethod>,
     comparison: Option<String>,
+    #[serde(default)]
     use_local_auto_splitter: bool,
     auto_splitter: Option<PathBuf>,
 }

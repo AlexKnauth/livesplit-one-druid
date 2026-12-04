@@ -139,11 +139,7 @@ impl List {
     pub fn get_runtime_website_for_game(&self, game_name: &str) -> Option<&str> {
         let splitter = self.get_for_game(game_name)?;
         if splitter.auto_splitting_runtime.is_some() {
-            splitter
-                .auto_splitting_runtime
-                .as_ref()?
-                .website
-                .as_deref()
+            splitter.auto_splitting_runtime.as_ref()?.website.as_deref()
         } else {
             None
         }
