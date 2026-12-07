@@ -18,6 +18,7 @@ use druid::{
 };
 use livesplit_core::{
     component::{
+        detailed_timer::IconDisplayMode,
         splits::{ColumnStartWith, ColumnUpdateTrigger, ColumnUpdateWith, SubsplitDisplayMode},
         timer::DeltaGradient,
     },
@@ -286,6 +287,7 @@ pub fn widget<T: ListIter<SettingsRow>>() -> impl Widget<T> {
                             Value::DeltaGradient(_) => Box::new(delta_gradient()),
                             Value::ColumnKind(_) => Box::new(column_kind()),
                             Value::SubsplitDisplayMode(_) => Box::new(subsplit_display_mode()),
+                            Value::IconDisplayMode(_) => Box::new(icon_display_mode()),
                         },
                     ),
                     1.0,
@@ -355,6 +357,32 @@ fn subsplit_display_mode() -> impl Widget<SettingsRow> {
                         0 => SubsplitDisplayMode::Flat,
                         1 => SubsplitDisplayMode::CurrentGroupExpanded,
                         2 => SubsplitDisplayMode::AllGroupsExpanded,
+                        _ => return,
+                    };
+                }
+            },
+        ))
+        .expand_width()
+}
+
+fn icon_display_mode() -> impl Widget<SettingsRow> {
+    combo_box::static_list(&["Hidden", "BothRows", "FirstRow"])
+        .lens(Identity.map(
+            |row: &SettingsRow| match &row.value {
+                Value::IconDisplayMode(v) => match v {
+                    IconDisplayMode::Hidden => 0,
+                    IconDisplayMode::BothRows => 1,
+                    IconDisplayMode::FirstRow => 2,
+                },
+                // TODO: What
+                _ => 3,
+            },
+            |row: &mut SettingsRow, value: usize| {
+                if let Value::IconDisplayMode(v) = &mut row.value {
+                    *v = match value {
+                        0 => IconDisplayMode::Hidden,
+                        1 => IconDisplayMode::BothRows,
+                        2 => IconDisplayMode::FirstRow,
                         _ => return,
                     };
                 }
