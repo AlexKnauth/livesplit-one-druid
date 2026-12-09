@@ -428,7 +428,7 @@ impl Config {
     ) -> Result<()> {
         if let Some(path) = &self.splits.current {
             #[cfg(feature = "auto-splitting")]
-            runtime.store_settings();
+            store_settings(timer, runtime);
             let mut buf = String::new();
             save_timer(timer, &mut buf).context("Failed saving the splits.")?;
             fs::write(path, &buf)
@@ -452,7 +452,7 @@ impl Config {
         path: PathBuf,
     ) -> Result<()> {
         #[cfg(feature = "auto-splitting")]
-        runtime.store_settings();
+        store_settings(timer, runtime);
         let mut buf = String::new();
         save_timer(timer, &mut buf).context("Failed saving the splits.")?;
         fs::write(&path, &buf).context(format!("Failed writing the splits file to {:?}.", path))?;
@@ -707,4 +707,18 @@ fn reload(
     } else {
         auto_splitter.load(shared_timer.clone()).ok();
     }
+}
+
+// TODO: figure out why `runtime.store_settings()` doesn't seem to work here
+#[cfg(feature = "auto-splitting")]
+fn store_settings(
+    timer: &mut Timer,
+    runtime: &livesplit_core::auto_splitting::Runtime<SharedTimer>,
+) {
+    let mut s = timer
+        .run()
+        .stored_auto_splitter_settings()
+        .unwrap_or_default();
+    s.set_settings_map(runtime.settings_map().unwrap_or_default());
+    timer.set_stored_auto_splitter_settings(&s);
 }
