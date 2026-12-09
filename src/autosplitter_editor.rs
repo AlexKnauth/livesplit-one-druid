@@ -8,7 +8,7 @@ use std::{
 use druid::{
     commands::{self, CLOSE_WINDOW},
     lens::Identity,
-    widget::{Button, Controller, Flex, Label, List, ListIter, Scroll, Switch},
+    widget::{Button, Controller, Flex, Label, List, ListIter, Scroll, Switch, TextBox},
     Data, Env, Event, EventCtx, LensExt, LifeCycle, LifeCycleCtx, Point, RenderContext, Selector,
     Target, TimerToken, Widget, WidgetExt, WindowConfig, WindowId, WindowLevel, WindowSizePolicy,
 };
@@ -78,6 +78,7 @@ enum SettingRowValue {
         #[data(ignore)]
         filters: Arc<Vec<FileFilter>>,
     },
+    TextInput(Arc<str>),
 }
 
 #[derive(Clone, PartialEq)]
@@ -207,6 +208,18 @@ fn build_rows(widgets: &[SettingsWidget], settings_map: Option<&SettingsMap>) ->
                     indent,
                 )
             }
+            WidgetKind::TextInput { default_value } => {
+                let current = settings_map
+                    .and_then(|m| m.get(widget.key.as_ref()))
+                    .and_then(|v| match v {
+                        SettingValue::String(s) => Some(s),
+                        _ => None,
+                    })
+                    .unwrap_or(default_value);
+                // Indent one level deeper than the current title
+                let indent = current_heading_level.map_or(0, |h| h + 1);
+                (SettingRowValue::TextInput(current.clone()), indent)
+            }
         };
 
         rows.push(SettingRow {
@@ -262,6 +275,7 @@ impl ListIter<SettingRow> for State {
                             continue;
                         }
                     }
+                    SettingRowValue::TextInput(s) => SettingValue::String(s.clone()),
                 };
                 new_map.insert(key.to_string().into(), setting_value);
             }
@@ -675,6 +689,22 @@ fn setting_value_widget() -> impl Widget<SettingRow> {
                     .expand_width(),
                 )
             }
+            SettingRowValue::TextInput(_) => Box::new(
+                TextBox::new()
+                    .lens(Identity.map(
+                        |row: &SettingRow| {
+                            if let SettingRowValue::TextInput(s) = &row.value {
+                                s.to_string()
+                            } else {
+                                "".to_string()
+                            }
+                        },
+                        |row: &mut SettingRow, val: String| {
+                            row.value = SettingRowValue::TextInput(val.into());
+                        },
+                    ))
+                    .center(),
+            ),
         },
     )
 }

@@ -252,7 +252,8 @@ impl fmt::Display for Hotkey {
                     .unwrap()
                     .as_ref()
                     .unwrap()
-                    .resolve(key.key_code),
+                    .resolve_key(key.key_code, livesplit_core::Lang::English)
+                    .to_string(),
             )
         } else {
             Ok(())
